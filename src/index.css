@@ -1,1 +1,90 @@
 @import "tailwindcss";
+
+@theme {
+  --color-white: #fbfbf5;
+
+  --color-stone-50: #ebebd8;
+  --color-stone-100: #e4e6d1;
+  --color-stone-200: #d6dac1;
+  --color-stone-300: #c3c9a9;
+  --color-stone-400: #9ba685;
+  --color-stone-500: #7e8d65;
+  --color-stone-600: #637545;
+  --color-stone-700: #53643b;
+  --color-stone-800: #4b5b36;
+  --color-stone-900: #455230;
+  --color-stone-950: #303b22;
+
+  --color-amber-50: #f4f5ec;
+  --color-amber-100: #e8ebd9;
+  --color-amber-200: #d7dfc2;
+  --color-amber-300: #c0cea3;
+  --color-amber-400: #9ba685;
+  --color-amber-500: #7d905e;
+  --color-amber-600: #637545;
+  --color-amber-700: #53643b;
+  --color-amber-800: #455230;
+  --color-amber-900: #364225;
+  --color-amber-950: #28321c;
+
+  --color-orange-50: #f4f5ec;
+  --color-orange-100: #e8ebd9;
+  --color-orange-200: #d7dfc2;
+  --color-orange-300: #c0cea3;
+  --color-orange-400: #9ba685;
+  --color-orange-500: #586940;
+  --color-orange-600: #4f6039;
+  --color-orange-700: #455230;
+  --color-orange-800: #3b482b;
+  --color-orange-900: #303b22;
+  --color-orange-950: #26301c;
+
+  --color-emerald-50: #f2f4eb;
+  --color-emerald-100: #e4e9d7;
+  --color-emerald-200: #d0dabc;
+  --color-emerald-300: #b7c69a;
+  --color-emerald-400: #9ba685;
+  --color-emerald-500: #7e905f;
+  --color-emerald-600: #637545;
+  --color-emerald-700: #53643b;
+  --color-emerald-800: #455230;
+  --color-emerald-900: #364225;
+  --color-emerald-950: #28321c;
+
+  --color-sky-50: #f3f5ef;
+  --color-sky-100: #e7ebdf;
+  --color-sky-200: #d6dfca;
+  --color-sky-300: #c0cda9;
+  --color-sky-400: #9ba685;
+  --color-sky-500: #7e905f;
+  --color-sky-600: #637545;
+  --color-sky-700: #53643b;
+  --color-sky-800: #455230;
+  --color-sky-900: #364225;
+  --color-sky-950: #28321c;
+
+  --color-rose-50: #f8f1eb;
+  --color-rose-100: #f0e2d7;
+  --color-rose-200: #e4cabb;
+  --color-rose-300: #d3ab96;
+  --color-rose-400: #bd896d;
+  --color-rose-500: #a96d50;
+  --color-rose-600: #92583f;
+  --color-rose-700: #794936;
+  --color-rose-800: #633d30;
+  --color-rose-900: #503228;
+  --color-rose-950: #39231d;
+}
+
+:root {
+  color-scheme: light;
+  --wanderlocal-parchment: #ebebd8;
+  --wanderlocal-olive: #637545;
+  --wanderlocal-forest: #455230;
+  --wanderlocal-sage: #9ba685;
+}
+
+body {
+  background-color: var(--wanderlocal-parchment);
+  color: var(--wanderlocal-forest);
+}
