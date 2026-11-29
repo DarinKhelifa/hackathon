@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeft, MapPin, Calendar, Clock, Users, ShieldCheck, CheckCircle2, Sparkles, Compass } from 'lucide-react';
 import { Tour, Guide, Booking } from '../types';
 import { CheckoutModal } from '../components/CheckoutModal';
-import { TicketModal } from '../components/TicketModal';
-import { getTourById } from '../services/firebaseService';
+import { BookingRequestModal } from '../components/BookingRequestModal';
+import { getEligibleGuidesForTour, getTourById } from '../services/firebaseService';
 
 interface TourDetailProps {
   tourId: string;
@@ -15,8 +15,11 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
   const [tour, setTour] = useState<(Tour & { guide?: Guide }) | null>(null);
   const [loading, setLoading] = useState(true);
   const [spots, setSpots] = useState(1);
+  const [eligibleGuides, setEligibleGuides] = useState<Guide[]>([]);
+  const [selectedGuideId, setSelectedGuideId] = useState('');
+  const [guideLoadError, setGuideLoadError] = useState('');
   const [showCheckout, setShowCheckout] = useState(false);
-  const [successBookingData, setSuccessBookingData] = useState<{ booking: Booking; tour: Tour; guide: Guide } | null>(null);
+  const [requestBookingData, setRequestBookingData] = useState<{ booking: Booking; tour: Tour; guide: Guide } | null>(null);
 
   useEffect(() => {
     fetchTourDetail();
@@ -24,9 +27,22 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
 
   const fetchTourDetail = async () => {
     setLoading(true);
+    setGuideLoadError('');
+    setEligibleGuides([]);
+    setSelectedGuideId('');
     try {
       const data = await getTourById(tourId);
       setTour(data);
+      if (data) {
+        try {
+          const availableGuides = await getEligibleGuidesForTour(data);
+          setEligibleGuides(availableGuides);
+          setSelectedGuideId(availableGuides[0]?.id || '');
+        } catch (error) {
+          console.error('Failed to load eligible guides', error);
+          setGuideLoadError('We could not load available guides. Please refresh and try again.');
+        }
+      }
     } catch (err) {
       console.error('Failed to load tour details', err);
     } finally {
@@ -61,6 +77,8 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
   const spotsLeft = tour.maxGroupSize - tour.spotsBooked;
   const percentBooked = Math.min(100, Math.round((tour.spotsBooked / tour.maxGroupSize) * 100));
   const mapLink = `https://maps.google.com/?q=${encodeURIComponent(tour.meetingPoint + ', ' + tour.city)}`;
+  const selectedGuide = eligibleGuides.find(guide => guide.id === selectedGuideId);
+  const displayedGuide = selectedGuide || tour.guide;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
@@ -160,23 +178,23 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
             </div>
           </div>
 
-          {tour.guide && (
+          {displayedGuide && (
             <div className="bg-white p-8 rounded-3xl border border-stone-200 shadow-xs space-y-4">
               <h3 className="text-xl font-bold text-stone-900 font-serif">Meet Your Local Guide</h3>
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
                 <img
-                  src={tour.guide.avatar}
-                  alt={tour.guide.name}
+                  src={displayedGuide.avatar}
+                  alt={displayedGuide.name}
                   className="w-20 h-20 rounded-2xl object-cover border-2 border-amber-500 shadow-md"
                 />
                 <div className="space-y-1.5 flex-1">
                   <div className="flex items-center gap-2">
-                    <h4 className="text-lg font-bold text-stone-900">{tour.guide.name}</h4>
+                    <h4 className="text-lg font-bold text-stone-900">{displayedGuide.name}</h4>
                     <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                       <ShieldCheck className="w-3 h-3" /> Verified Local Expert
                     </span>
                   </div>
-                  <p className="text-sm text-stone-600 leading-relaxed">{tour.guide.bio}</p>
+                  <p className="text-sm text-stone-600 leading-relaxed">{displayedGuide.bio}</p>
                 </div>
               </div>
             </div>
@@ -214,6 +232,36 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
             {spotsLeft > 0 ? (
               <div className="space-y-4">
                 <div>
+                  <label htmlFor="selected-tour-guide" className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-2">
+                    Choose Your Guide
+                  </label>
+                  {guideLoadError ? (
+                    <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                      {guideLoadError}
+                    </p>
+                  ) : eligibleGuides.length > 0 ? (
+                    <select
+                      id="selected-tour-guide"
+                      value={selectedGuideId}
+                      onChange={event => setSelectedGuideId(event.target.value)}
+                      className="w-full rounded-xl border border-stone-300 bg-stone-50 px-4 py-3 text-sm text-stone-900 focus:ring-2 focus:ring-amber-500"
+                    >
+                      {eligibleGuides.map(guide => (
+                        <option key={guide.id} value={guide.id}>{guide.name}</option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">
+                      No active guide is currently available for this tour.
+                    </p>
+                  )}
+                  {selectedGuide && (
+                    <p className="mt-2 text-xs text-stone-500">
+                      {eligibleGuides.length === 1 ? 'This is the only guide currently offering this tour.' : `Hosted by ${selectedGuide.name}.`}
+                    </p>
+                  )}
+                </div>
+                <div>
                   <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-2">
                     Select Number of Spots
                   </label>
@@ -232,10 +280,11 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
 
                 <button
                   onClick={() => setShowCheckout(true)}
+                  disabled={!selectedGuide}
                   className="w-full py-4 px-6 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-base transition-all shadow-lg shadow-amber-600/30 flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <Sparkles className="w-5 h-5" />
-                  <span>{tour.isFree ? 'Book Free Tour Now' : `Book Now ($${spots * tour.price})`}</span>
+                  <span>Request to Book</span>
                 </button>
               </div>
             ) : (
@@ -246,10 +295,10 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
 
             <div className="pt-4 border-t border-stone-100 space-y-2 text-xs text-stone-500">
               <p className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Instant digital QR ticket
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Guide confirmation before payment
               </p>
               <p className="flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Direct support to local guide
+                <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Spots confirmed after payment
               </p>
               <p className="flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-600" /> Firestore atomic transaction safety
@@ -259,27 +308,33 @@ export const TourDetail: React.FC<TourDetailProps> = ({ tourId, onBack, onViewMy
         </div>
       </div>
 
-      {showCheckout && tour && (
+      {showCheckout && tour && selectedGuide && (
         <CheckoutModal
+          mode="request"
           tour={tour}
+          guide={selectedGuide}
           spots={spots}
           onClose={() => setShowCheckout(false)}
           onSuccess={(data) => {
             setShowCheckout(false);
-            setSuccessBookingData(data);
+            setRequestBookingData(data);
           }}
         />
       )}
 
-      {successBookingData && (
-        <TicketModal
-          booking={successBookingData.booking}
-          tour={successBookingData.tour}
-          guide={successBookingData.guide}
-          onClose={() => setSuccessBookingData(null)}
-          onViewMyBookings={onViewMyBookings}
+      {requestBookingData && (
+        <BookingRequestModal
+          booking={requestBookingData.booking}
+          tour={requestBookingData.tour}
+          guide={requestBookingData.guide}
+          onClose={() => setRequestBookingData(null)}
+          onViewMyBookings={() => {
+            setRequestBookingData(null);
+            onViewMyBookings();
+          }}
         />
       )}
+
     </div>
   );
 };

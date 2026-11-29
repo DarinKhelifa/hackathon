@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Compass, Search, MapPin, Calendar, Star, Users, ArrowRight, ShieldCheck, Sparkles, HeartHandshake } from 'lucide-react';
 import { Tour } from '../types';
+import { TourRecommendations } from '../components/TourRecommendations';
 
 interface HomeProps {
   tours: Tour[];
@@ -113,6 +114,8 @@ export const Home: React.FC<HomeProps> = ({ tours, onSelectTour, onSearchSubmit,
           </div>
         </div>
       </section>
+
+      <TourRecommendations tours={tours.filter(tour => tour.status === 'approved')} onSelectTour={onSelectTour} />
 
       {/* Featured Tours Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -247,9 +250,9 @@ export const Home: React.FC<HomeProps> = ({ tours, onSelectTour, onSearchSubmit,
             <div className="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center">
               <Compass className="w-6 h-6" />
             </div>
-            <h3 className="text-lg font-bold font-serif">Flexible & Instant Booking</h3>
+            <h3 className="text-lg font-bold font-serif">Guide-Confirmed Booking</h3>
             <p className="text-sm text-stone-400 leading-relaxed">
-              Instant digital QR tickets, secure bank-grade payments, and easy rescheduling for peace of mind.
+              Send a request to your chosen guide, then pay to confirm. Your QR ticket arrives after confirmation.
             </p>
           </div>
         </div>

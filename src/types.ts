@@ -32,6 +32,7 @@ export interface Tour {
   imageUrl: string;
   status: 'pending' | 'approved' | 'suspended';
   createdAt: string;
+  eligibleGuideIds?: string[];
   guide?: Guide;
 }
 
@@ -44,10 +45,13 @@ export interface Booking {
   touristEmail: string;
   spots: number;
   totalAmount: number;
-  paymentStatus: 'paid' | 'free' | 'failed';
+  paymentStatus: 'unpaid' | 'paid' | 'free' | 'failed';
+  requestStatus?: 'pending' | 'accepted' | 'declined' | 'confirmed';
   transactionId: string;
   cardLast4: string;
   createdAt: string;
+  respondedAt?: string;
+  confirmedAt?: string;
   tour?: Tour;
   guide?: Guide;
 }

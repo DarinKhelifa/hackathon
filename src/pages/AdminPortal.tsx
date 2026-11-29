@@ -1,14 +1,25 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldAlert, Users, Activity } from 'lucide-react';
 import { Tour, Guide, Booking } from '../types';
-import { getAdminStats, adminUpdateTourStatus, adminUpdateGuideStatus, subscribeLiveBookings } from '../services/firebaseService';
-import { collection, getDocs } from 'firebase/firestore';
-import { db } from '../services/firebaseService';
+import {
+  adminLogin,
+  adminLogout,
+  adminUpdateTourStatus,
+  adminUpdateGuideStatus,
+  getAdminGuides,
+  getAdminStats,
+  getAdminTours,
+  subscribeLiveBookings,
+  validateAdminSession,
+} from '../services/firebaseService';
 
 export const AdminPortal: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [pinInput, setPinInput] = useState('');
+  const [isCheckingSession, setIsCheckingSession] = useState(true);
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const [stats, setStats] = useState<any>(null);
   const [tours, setTours] = useState<(Tour & { guide?: Guide })[]>([]);
@@ -17,65 +28,59 @@ export const AdminPortal: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'overview' | 'tours' | 'guides' | 'liveLog'>('overview');
 
-  const ADMIN_PIN = '1234';
-
   useEffect(() => {
     const token = localStorage.getItem('wanderlocal_admin_token');
-    if (token) {
-      setIsAuthenticated(true);
-      fetchAllAdminData();
+    if (!token) {
+      setIsCheckingSession(false);
+      return;
     }
+    validateAdminSession()
+      .then(() => setIsAuthenticated(true))
+      .catch(error => {
+        console.error('Admin session validation failed:', error);
+        setIsAuthenticated(false);
+      })
+      .finally(() => setIsCheckingSession(false));
   }, []);
 
-  // Use onSnapshot for live booking log as requested!
   useEffect(() => {
     if (!isAuthenticated) return;
+    void fetchAllAdminData();
     const unsubscribe = subscribeLiveBookings((liveBookings) => {
       setBookings(liveBookings);
     });
     return () => unsubscribe();
   }, [isAuthenticated]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
-    if (pinInput === ADMIN_PIN) {
-      localStorage.setItem('wanderlocal_admin_token', 'adm_tok_firestore');
+    try {
+      const { token } = await adminLogin(emailInput, passwordInput);
+      localStorage.setItem('wanderlocal_admin_token', token);
+      setPasswordInput('');
       setIsAuthenticated(true);
-      fetchAllAdminData();
-    } else {
-      setLoginError('Invalid Admin PIN (Try 1234)');
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : 'Failed to verify admin credentials');
     }
   };
 
   const fetchAllAdminData = async () => {
     setLoading(true);
     try {
-      const statsData = await getAdminStats();
+      const [statsData, toursList, guidesList] = await Promise.all([
+        getAdminStats(),
+        getAdminTours(),
+        getAdminGuides(),
+      ]);
       setStats(statsData);
-
-      // Fetch tours with guides
-      const toursSnap = await getDocs(collection(db, 'tours'));
-      const guidesSnap = await getDocs(collection(db, 'guides'));
-
-      const guidesMap = new Map<string, Guide>();
-      guidesSnap.docs.forEach(d => guidesMap.set(d.id, { id: d.id, ...d.data() } as Guide));
-
-      const toursList = toursSnap.docs.map(d => {
-        const t = { id: d.id, ...d.data() } as Tour;
-        return { ...t, guide: guidesMap.get(t.guideId) };
-      });
       setTours(toursList);
-
-      const guidesList = guidesSnap.docs.map(d => {
-        const g = { id: d.id, ...d.data() } as Guide;
-        const count = toursList.filter(t => t.guideId === g.id).length;
-        return { ...g, toursCount: count };
-      });
       setGuides(guidesList);
-
-    } catch (err) {
-      console.error('Failed to load admin data', err);
+      setActionError('');
+    } catch (error) {
+      console.error('Failed to load admin data:', error);
+      setActionError(error instanceof Error ? error.message : 'Failed to load admin data');
+      if (!localStorage.getItem('wanderlocal_admin_token')) setIsAuthenticated(false);
     } finally {
       setLoading(false);
     }
@@ -84,20 +89,26 @@ export const AdminPortal: React.FC = () => {
   const updateTour = async (tourId: string, status: 'approved' | 'suspended') => {
     try {
       await adminUpdateTourStatus(tourId, status);
-      fetchAllAdminData();
-    } catch (err) {
-      console.error('Failed to update tour status', err);
+      await fetchAllAdminData();
+    } catch (error) {
+      console.error('Failed to update tour status:', error);
+      setActionError(error instanceof Error ? error.message : 'Failed to update tour status');
     }
   };
 
   const updateGuide = async (guideId: string, status: 'active' | 'suspended') => {
     try {
       await adminUpdateGuideStatus(guideId, status);
-      fetchAllAdminData();
-    } catch (err) {
-      console.error('Failed to update guide status', err);
+      await fetchAllAdminData();
+    } catch (error) {
+      console.error('Failed to update guide status:', error);
+      setActionError(error instanceof Error ? error.message : 'Failed to update guide status');
     }
   };
+
+  if (isCheckingSession) {
+    return <div className="max-w-md mx-auto px-4 py-20 text-center text-stone-500">Checking admin session…</div>;
+  }
 
   if (!isAuthenticated) {
     return (
@@ -109,24 +120,39 @@ export const AdminPortal: React.FC = () => {
             </div>
             <h2 className="text-2xl font-bold font-serif text-stone-900">Admin Portal</h2>
             <p className="text-sm text-stone-600">
-              Enter the secure administrator PIN to access Firestore platform metrics and moderation controls.
+              Sign in to access platform metrics and moderation controls.
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
-                Admin PIN (Default: 1234)
+                Email
+              </label>
+              <input
+                type="email"
+                required
+                autoComplete="username"
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="admin@example.com"
+                className="w-full px-4 py-3 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-amber-500"
+                autoFocus
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                Password
               </label>
               <input
                 type="password"
-                maxLength={6}
                 required
-                value={pinInput}
-                onChange={(e) => setPinInput(e.target.value)}
-                placeholder="Enter PIN..."
-                className="w-full px-4 py-3 rounded-xl border border-stone-300 text-center text-lg font-mono tracking-widest focus:ring-2 focus:ring-amber-500"
-                autoFocus
+                autoComplete="current-password"
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder="Enter password"
+                className="w-full px-4 py-3 rounded-xl border border-stone-300 text-sm focus:ring-2 focus:ring-amber-500"
               />
             </div>
 
@@ -138,7 +164,7 @@ export const AdminPortal: React.FC = () => {
               type="submit"
               className="w-full py-3.5 bg-stone-900 hover:bg-stone-800 text-white font-semibold rounded-xl shadow-md transition-colors cursor-pointer"
             >
-              Access Admin Dashboard
+              Sign In
             </button>
           </form>
         </div>
@@ -155,22 +181,30 @@ export const AdminPortal: React.FC = () => {
           </div>
           <div>
             <h1 className="text-2xl font-bold font-serif">Admin Control Center</h1>
-            <p className="text-xs text-stone-400">Manage Firestore tours, guide verification, and real-time live booking telemetry via onSnapshot.</p>
+            <p className="text-xs text-stone-400">Manage tours, guide verification, and the live booking log.</p>
           </div>
         </div>
 
         <button
-          onClick={() => {
-            localStorage.removeItem('wanderlocal_admin_token');
+          onClick={async () => {
+            try {
+              await adminLogout();
+            } catch (error) {
+              console.error('Failed to invalidate admin session:', error);
+            }
             setIsAuthenticated(false);
           }}
           className="px-4 py-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-stone-300 font-medium text-xs cursor-pointer"
         >
-          Lock Admin Session
+          Log Out
         </button>
       </div>
 
-      <div className="flex items-center gap-2 border-b border-stone-200 pb-2">
+      {actionError && (
+        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{actionError}</p>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 border-b border-stone-200 pb-2">
         <button
           onClick={() => setActiveTab('overview')}
           className={`px-5 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer ${
@@ -255,7 +289,7 @@ export const AdminPortal: React.FC = () => {
             <div className="bg-stone-900 text-white p-8 rounded-3xl shadow-xl space-y-6">
               <div className="flex items-center justify-between">
                 <h3 className="text-xl font-bold font-serif text-white flex items-center gap-2">
-                  <Activity className="w-5 h-5 text-amber-400" /> Real-Time onSnapshot Feed
+                  <Activity className="w-5 h-5 text-amber-400" /> Live Booking Feed
                 </h3>
                 <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 rounded-full text-xs font-mono font-semibold">
                   Live Streaming
@@ -404,9 +438,9 @@ export const AdminPortal: React.FC = () => {
             <div className="p-6 border-b border-stone-200 flex items-center justify-between bg-amber-50/50">
               <div className="flex items-center gap-3">
                 <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
-                <h3 className="text-lg font-bold font-serif text-stone-900">Live Real-Time Booking Telemetry (onSnapshot)</h3>
+                <h3 className="text-lg font-bold font-serif text-stone-900">Live Booking Log</h3>
               </div>
-              <span className="text-xs text-stone-500">Real-time Firestore Stream</span>
+              <span className="text-xs text-stone-500">Updates every 3 seconds</span>
             </div>
 
             <div className="divide-y divide-stone-100">

@@ -29,6 +29,17 @@ export const TicketModal: React.FC<TicketModalProps> = ({ booking, tour, guide, 
     hour: 'numeric',
     minute: '2-digit',
   });
+  const startAt = new Date(tour.startAt);
+  const endAt = new Date(startAt.getTime() + tour.durationMinutes * 60_000);
+  const calendarUrl = new URL('https://calendar.google.com/calendar/render');
+  calendarUrl.searchParams.set('action', 'TEMPLATE');
+  calendarUrl.searchParams.set('text', tour.title);
+  calendarUrl.searchParams.set(
+    'dates',
+    `${startAt.toISOString().replace(/[-:]|\.\d{3}/g, '')}/${endAt.toISOString().replace(/[-:]|\.\d{3}/g, '')}`,
+  );
+  calendarUrl.searchParams.set('details', `WanderLocal booking ${booking.reference}`);
+  calendarUrl.searchParams.set('location', tour.meetingPoint);
 
   return (
     <div className="fixed inset-0 z-50 bg-stone-950/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
@@ -47,7 +58,7 @@ export const TicketModal: React.FC<TicketModalProps> = ({ booking, tour, guide, 
           </div>
           <h3 className="text-2xl font-bold text-stone-900 font-serif">You Are Booked!</h3>
           <p className="text-sm text-stone-600 mt-1">
-            Confirmation sent to <span className="font-semibold text-stone-900">{booking.touristEmail}</span>
+            Ticket details for <span className="font-semibold text-stone-900">{booking.touristEmail}</span>
           </p>
           <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 bg-amber-50 border border-amber-200 text-amber-900 rounded-full text-xs font-mono font-semibold">
             <Ticket className="w-3.5 h-3.5 text-amber-600" />
@@ -122,6 +133,15 @@ export const TicketModal: React.FC<TicketModalProps> = ({ booking, tour, guide, 
 
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row gap-3 pt-2">
+          <a
+            href={calendarUrl.toString()}
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 px-4 py-3 rounded-xl border border-amber-300 font-semibold text-amber-900 hover:bg-amber-50 flex items-center justify-center gap-2 transition-colors"
+          >
+            <Calendar className="w-4 h-4" />
+            Add to Calendar
+          </a>
           <button
             onClick={() => window.print()}
             className="flex-1 px-4 py-3 rounded-xl border border-stone-300 font-semibold text-stone-700 hover:bg-stone-50 flex items-center justify-center gap-2 transition-colors cursor-pointer"

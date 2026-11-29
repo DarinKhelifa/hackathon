@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
 import { X, CreditCard, Lock, Sparkles, AlertCircle } from 'lucide-react';
-import { Tour } from '../types';
-import { createBooking } from '../services/firebaseService';
+import { Booking, Guide, Tour } from '../types';
+import { createBookingRequest, payAcceptedBooking } from '../services/firebaseService';
 
 interface CheckoutModalProps {
+  mode: 'request' | 'payment';
   tour: Tour;
+  guide: Guide;
   spots: number;
+  booking?: Booking;
   onClose: () => void;
-  onSuccess: (bookingData: { booking: any; tour: Tour; guide: any }) => void;
+  onSuccess: (bookingData: { booking: Booking; tour: Tour; guide: Guide }) => void;
 }
 
-export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClose, onSuccess }) => {
-  const [touristName, setTouristName] = useState('');
-  const [touristEmail, setTouristEmail] = useState('');
+export const CheckoutModal: React.FC<CheckoutModalProps> = ({ mode, tour, guide, spots, booking, onClose, onSuccess }) => {
+  const [touristName, setTouristName] = useState(booking?.touristName || '');
+  const [touristEmail, setTouristEmail] = useState(booking?.touristEmail || '');
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvc, setCardCvc] = useState('');
@@ -51,12 +54,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
     e.preventDefault();
     setError('');
 
-    if (!touristName.trim() || !touristEmail.trim()) {
+    if (mode === 'request' && (!touristName.trim() || !touristEmail.trim())) {
       setError('Please enter your full name and email address.');
       return;
     }
 
-    if (!tour.isFree) {
+    if (mode === 'payment' && !tour.isFree) {
       const cleanCard = cardNumber.replace(/\s+/g, '');
       if (cleanCard.length < 16) {
         setError('Please enter a valid 16-digit card number.');
@@ -75,25 +78,24 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
     setIsProcessing(true);
 
     try {
-      // Execute Firestore transaction booking
-      const result = await createBooking({
-        tourId: tour.id,
-        touristName,
-        touristEmail,
-        spots,
-        cardNumber,
-        cardExpiry,
-        cardCvc,
-      });
+      const result = mode === 'request'
+        ? await createBookingRequest({
+          tourId: tour.id,
+          guideId: guide.id,
+          touristName,
+          touristEmail,
+          spots,
+        })
+        : booking
+          ? await payAcceptedBooking(booking.id, cardNumber)
+          : (() => { throw new Error('Booking request is missing.'); })();
 
-      setTimeout(() => {
-        setIsProcessing(false);
-        onSuccess(result);
-      }, 1500);
-
-    } catch (err: any) {
       setIsProcessing(false);
-      setError(err.message || 'Something went wrong. Please try again.');
+      onSuccess(result);
+
+    } catch (err) {
+      setIsProcessing(false);
+      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
     }
   };
 
@@ -114,9 +116,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
           </div>
           <div>
             <h3 className="text-xl font-bold text-stone-900 font-serif">
-              {tour.isFree ? 'Confirm Free Booking' : 'Secure Checkout'}
+              {mode === 'request' ? 'Request to Book' : tour.isFree ? 'Confirm Free Booking' : 'Complete Payment'}
             </h3>
-            <p className="text-xs text-stone-500">Firebase Firestore Atomic Transaction</p>
+            <p className="text-xs text-stone-500">
+              {mode === 'request' ? `Send your request to ${guide.name}` : `Complete your booking with ${guide.name}`}
+            </p>
           </div>
         </div>
 
@@ -132,18 +136,19 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
               <p className="text-xs text-stone-500">
                 {spots} {spots === 1 ? 'spot' : 'spots'} × {tour.isFree ? 'Free' : `$${tour.price}`}
               </p>
+              <p className="text-xs text-stone-500">Guide: {guide.name}</p>
             </div>
           </div>
           <div className="pt-3 border-t border-stone-200/60 flex items-center justify-between font-bold text-stone-900">
-            <span>Total Payable</span>
+            <span>{mode === 'request' ? 'Due after acceptance' : 'Total payable'}</span>
             <span className="text-lg text-amber-600 font-serif">
-              {tour.isFree ? 'FREE' : `$${totalAmount}`}
+              {mode === 'request' ? (tour.isFree ? 'FREE' : `$${totalAmount}`) : (tour.isFree ? 'FREE' : `$${totalAmount}`)}
             </span>
           </div>
         </div>
 
         {/* Test Mode Hints */}
-        {!tour.isFree && (
+        {mode === 'payment' && !tour.isFree && (
           <div className="mb-6 bg-amber-50 border border-amber-200/80 rounded-2xl p-3.5 text-xs text-amber-900">
             <div className="flex items-center gap-1.5 font-semibold mb-1.5 text-amber-900">
               <Sparkles className="w-4 h-4 text-amber-600" />
@@ -169,12 +174,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {mode === 'request' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+              <label htmlFor="booking-tourist-name" className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
                 Your Full Name
               </label>
               <input
+                id="booking-tourist-name"
                 type="text"
                 required
                 value={touristName}
@@ -185,10 +192,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
-                Email Address (for ticket)
+              <label htmlFor="booking-tourist-email" className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                Email Address (for updates)
               </label>
               <input
+                id="booking-tourist-email"
                 type="email"
                 required
                 value={touristEmail}
@@ -199,15 +207,21 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
               />
             </div>
           </div>
+          ) : (
+            <div className="rounded-xl bg-stone-50 p-3 text-sm text-stone-700">
+              Paying as <span className="font-semibold">{booking?.touristName}</span> ({booking?.touristEmail})
+            </div>
+          )}
 
-          {!tour.isFree && (
+          {mode === 'payment' && !tour.isFree && (
             <>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                <label htmlFor="booking-card-number" className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
                   Card Number
                 </label>
                 <div className="relative">
                   <input
+                    id="booking-card-number"
                     type="text"
                     required
                     value={cardNumber}
@@ -222,10 +236,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                  <label htmlFor="booking-card-expiry" className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
                     Expiry Date
                   </label>
                   <input
+                    id="booking-card-expiry"
                     type="text"
                     required
                     value={cardExpiry}
@@ -236,10 +251,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
+                  <label htmlFor="booking-card-cvc" className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
                     CVC / CVV
                   </label>
                   <input
+                    id="booking-card-cvc"
                     type="password"
                     maxLength={4}
                     required
@@ -270,19 +286,28 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ tour, spots, onClo
               {isProcessing ? (
                 <>
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  <span>Processing Payment...</span>
+                  <span>{mode === 'request' ? 'Sending Request...' : 'Processing Payment...'}</span>
                 </>
               ) : (
                 <>
                   <Lock className="w-4 h-4" />
-                  <span>{tour.isFree ? 'Complete Free Booking' : `Pay $${totalAmount} & Book Now`}</span>
+                  <span>
+                    {mode === 'request'
+                      ? 'Send Booking Request'
+                      : tour.isFree
+                        ? 'Confirm Free Booking'
+                        : `Pay $${totalAmount} & Confirm`}
+                  </span>
                 </>
               )}
             </button>
           </div>
 
           <p className="text-[11px] text-center text-stone-400 flex items-center justify-center gap-1">
-            <Lock className="w-3 h-3 text-emerald-600" /> Firestore Atomic Transaction Protection • Instant Confirmation
+            <Lock className="w-3 h-3 text-emerald-600" />
+            {mode === 'request'
+              ? 'No charge or seat reservation until the guide accepts and you complete payment.'
+              : 'Availability is checked when payment is completed. This is simulated payment.'}
           </p>
         </form>
       </div>

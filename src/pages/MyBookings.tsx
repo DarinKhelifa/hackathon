@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { Search, Ticket, Calendar, MapPin, QrCode, Compass } from 'lucide-react';
+import { Search, Ticket, Calendar, MapPin, QrCode, Compass, CreditCard } from 'lucide-react';
 import { Booking, Tour, Guide } from '../types';
 import { TicketModal } from '../components/TicketModal';
+import { CheckoutModal } from '../components/CheckoutModal';
 import { lookupBookings } from '../services/firebaseService';
 
 interface MyBookingsProps {
@@ -15,6 +16,7 @@ export const MyBookings: React.FC<MyBookingsProps> = ({ onExplore }) => {
   const [searched, setSearched] = useState(false);
   const [loading, setLoading] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<{ booking: Booking; tour: Tour; guide: Guide } | null>(null);
+  const [payingBooking, setPayingBooking] = useState<(Booking & { tour?: Tour; guide?: Guide }) | null>(null);
 
   const handleLookup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,8 +136,19 @@ export const MyBookings: React.FC<MyBookingsProps> = ({ onExplore }) => {
                           <span className="px-3 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-mono font-bold">
                             {b.reference}
                           </span>
-                          <span className="px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-semibold uppercase">
-                            {b.paymentStatus}
+                          <span className={`px-3 py-0.5 rounded-full text-xs font-semibold uppercase ${
+                            b.requestStatus === 'declined' ? 'bg-rose-100 text-rose-800' :
+                            b.requestStatus === 'pending' ? 'bg-amber-100 text-amber-800' :
+                            b.requestStatus === 'accepted' ? 'bg-sky-100 text-sky-800' :
+                            'bg-emerald-100 text-emerald-800'
+                          }`}>
+                            {b.requestStatus === 'pending'
+                              ? 'Awaiting Guide'
+                              : b.requestStatus === 'accepted'
+                                ? 'Accepted · Payment Due'
+                                : b.requestStatus === 'declined'
+                                  ? 'Declined'
+                                  : b.paymentStatus}
                           </span>
                         </div>
                         <h4 className="text-lg font-bold font-serif text-stone-900">{tour?.title || 'Tour'}</h4>
@@ -144,11 +157,29 @@ export const MyBookings: React.FC<MyBookingsProps> = ({ onExplore }) => {
                           <span className="flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-amber-600" /> {tour?.city}</span>
                           <span className="font-semibold text-stone-900">{b.spots} {b.spots === 1 ? 'spot' : 'spots'}</span>
                         </div>
+                        {b.requestStatus === 'pending' && (
+                          <p className="text-xs text-amber-800">Waiting for the selected guide. No payment or spots are reserved yet.</p>
+                        )}
+                        {b.requestStatus === 'accepted' && (
+                          <p className="text-xs text-sky-800">The guide accepted. Complete payment to confirm and reserve your spots.</p>
+                        )}
+                        {b.requestStatus === 'declined' && (
+                          <p className="text-xs text-rose-700">The guide declined this request. You have not been charged.</p>
+                        )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-3 w-full md:w-auto justify-end pt-4 md:pt-0 border-t md:border-t-0 border-stone-100">
-                      {tour && guide && (
+                      {b.requestStatus === 'accepted' && tour && guide && (
+                        <button
+                          onClick={() => setPayingBooking(b)}
+                          className="w-full cursor-pointer rounded-xl bg-amber-600 px-5 py-3 text-sm font-semibold text-white shadow-md transition-all hover:bg-amber-700 md:w-auto"
+                        >
+                          <CreditCard className="mr-2 inline h-4 w-4" />
+                          {tour.isFree ? 'Confirm Free Booking' : 'Pay & Confirm'}
+                        </button>
+                      )}
+                      {(!b.requestStatus || b.requestStatus === 'confirmed') && tour && guide && (
                         <button
                           onClick={() => setSelectedTicket({ booking: b, tour, guide })}
                           className="px-5 py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-semibold text-sm flex items-center gap-2 shadow-md transition-all cursor-pointer w-full md:w-auto justify-center"
@@ -173,6 +204,23 @@ export const MyBookings: React.FC<MyBookingsProps> = ({ onExplore }) => {
           guide={selectedTicket.guide}
           onClose={() => setSelectedTicket(null)}
           onViewMyBookings={() => setSelectedTicket(null)}
+        />
+      )}
+      {payingBooking?.tour && payingBooking.guide && (
+        <CheckoutModal
+          mode="payment"
+          booking={payingBooking}
+          tour={payingBooking.tour}
+          guide={payingBooking.guide}
+          spots={payingBooking.spots}
+          onClose={() => setPayingBooking(null)}
+          onSuccess={result => {
+            setPayingBooking(null);
+            setBookings(current => current.map(booking => booking.id === result.booking.id
+              ? { ...result.booking, tour: result.tour, guide: result.guide }
+              : booking));
+            setSelectedTicket(result);
+          }}
         />
       )}
     </div>

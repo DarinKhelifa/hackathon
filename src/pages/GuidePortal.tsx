@@ -1,7 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { UserCheck, Plus, Users, Trash2, Edit, CheckCircle2, X, Compass } from 'lucide-react';
 import { Guide, Tour, Booking } from '../types';
-import { loginGuide, getGuideToursAndBookings, createTour, updateTour, deleteTour } from '../services/firebaseService';
+import {
+  loginGuide,
+  getGuideToursAndBookings,
+  getGuides,
+  createTour,
+  updateTour,
+  deleteTour,
+  updateBookingRequestStatus,
+} from '../services/firebaseService';
 
 export const GuidePortal: React.FC = () => {
   const [guide, setGuide] = useState<Guide | null>(null);
@@ -11,6 +19,10 @@ export const GuidePortal: React.FC = () => {
 
   const [tours, setTours] = useState<Tour[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [coGuideOptions, setCoGuideOptions] = useState<Guide[]>([]);
+  const [selectedCoGuideIds, setSelectedCoGuideIds] = useState<string[]>([]);
+  const [bookingDecisionError, setBookingDecisionError] = useState('');
+  const [bookingDecisionLoading, setBookingDecisionLoading] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const [showTourModal, setShowTourModal] = useState(false);
@@ -65,9 +77,10 @@ export const GuidePortal: React.FC = () => {
   const fetchGuideData = async (guideId: string) => {
     setLoading(true);
     try {
-      const data = await getGuideToursAndBookings(guideId);
+      const [data, guidesList] = await Promise.all([getGuideToursAndBookings(guideId), getGuides()]);
       setTours(data.tours || []);
       setBookings(data.bookings || []);
+      setCoGuideOptions(guidesList.filter(item => item.status === 'active' && item.id !== guideId));
     } catch (err) {
       console.error('Failed to fetch guide tours', err);
     } finally {
@@ -90,6 +103,7 @@ export const GuidePortal: React.FC = () => {
       price: isFree ? 0 : Number(price),
       isFree,
       category,
+      eligibleGuideIds: [...new Set([guide.id, ...selectedCoGuideIds])],
       imageUrl: imageUrl || 'https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=800&auto=format&fit=crop&q=80',
       itinerary,
     };
@@ -118,6 +132,20 @@ export const GuidePortal: React.FC = () => {
     }
   };
 
+  const handleBookingDecision = async (booking: Booking, status: 'accepted' | 'declined') => {
+    if (!guide) return;
+    setBookingDecisionError('');
+    setBookingDecisionLoading(booking.id);
+    try {
+      await updateBookingRequestStatus(booking.id, guide.id, status);
+      await fetchGuideData(guide.id);
+    } catch (err) {
+      setBookingDecisionError(err instanceof Error ? err.message : 'Could not update this booking request.');
+    } finally {
+      setBookingDecisionLoading(null);
+    }
+  };
+
   const openEditTour = (tour: Tour) => {
     setEditingTourId(tour.id);
     setTitle(tour.title);
@@ -131,6 +159,7 @@ export const GuidePortal: React.FC = () => {
     setCategory(tour.category);
     setImageUrl(tour.imageUrl);
     setItinerary(tour.itinerary || []);
+    setSelectedCoGuideIds((tour.eligibleGuideIds || []).filter(id => id !== tour.guideId));
     setShowTourModal(true);
   };
 
@@ -146,6 +175,7 @@ export const GuidePortal: React.FC = () => {
     setIsFree(false);
     setCategory('Culture');
     setImageUrl('');
+    setSelectedCoGuideIds([]);
     setItinerary([
       { time: '10:00 AM', title: 'Meeting & Intro', description: 'Meet at meeting point.' },
       { time: '11:00 AM', title: 'Main Highlights', description: 'Explore hidden landmarks.' }
@@ -217,6 +247,9 @@ export const GuidePortal: React.FC = () => {
   const totalEarnings = bookings.reduce((sum, b) => sum + (b.paymentStatus === 'paid' ? b.totalAmount : 0), 0);
   const activeToursCount = tours.filter(t => t.status === 'approved').length;
   const pendingToursCount = tours.filter(t => t.status === 'pending').length;
+  const pendingBookingRequests = bookings.filter(
+    booking => booking.requestStatus === 'pending' && booking.guideId === guide.id,
+  );
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
@@ -285,6 +318,53 @@ export const GuidePortal: React.FC = () => {
           <p className="text-xs text-stone-400">Ready to host travelers</p>
         </div>
       </div>
+
+      {pendingBookingRequests.length > 0 && (
+        <section className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-xl font-bold font-serif text-stone-900">
+              Booking Requests ({pendingBookingRequests.length})
+            </h3>
+          </div>
+          {bookingDecisionError && (
+            <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+              {bookingDecisionError}
+            </p>
+          )}
+          {pendingBookingRequests.map(booking => (
+            <div key={booking.id} className="flex flex-col gap-4 rounded-2xl border border-amber-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-amber-700">{booking.reference}</p>
+                <h4 className="mt-1 text-base font-bold text-stone-900">{booking.tour?.title || 'Tour request'}</h4>
+                <p className="mt-1 text-sm text-stone-600">
+                  {booking.touristName} · {booking.touristEmail} · {booking.spots} {booking.spots === 1 ? 'spot' : 'spots'}
+                </p>
+                <p className="mt-1 text-xs text-stone-500">
+                  No payment or spots are reserved until you accept and the traveler completes payment.
+                </p>
+              </div>
+              <div className="flex gap-2 sm:shrink-0">
+                <button
+                  type="button"
+                  disabled={bookingDecisionLoading === booking.id}
+                  onClick={() => void handleBookingDecision(booking, 'declined')}
+                  className="rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50"
+                >
+                  Decline
+                </button>
+                <button
+                  type="button"
+                  disabled={bookingDecisionLoading === booking.id}
+                  onClick={() => void handleBookingDecision(booking, 'accepted')}
+                  className="rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-800 disabled:opacity-50"
+                >
+                  {bookingDecisionLoading === booking.id ? 'Saving…' : 'Accept'}
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
 
       <div className="space-y-6">
         <div className="flex items-center justify-between">
@@ -438,6 +518,34 @@ export const GuidePortal: React.FC = () => {
                   </select>
                 </div>
               </div>
+
+              <fieldset className="rounded-2xl border border-stone-200 p-4">
+                <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-stone-600">
+                  Co-guides
+                </legend>
+                <p className="mb-3 text-xs text-stone-500">
+                  Select active guides who have agreed to host this experience with you. You are included automatically.
+                </p>
+                {coGuideOptions.length === 0 ? (
+                  <p className="text-sm text-stone-500">No other active guides are available yet.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {coGuideOptions.map(coGuide => (
+                      <label key={coGuide.id} className="flex items-center gap-2 rounded-xl bg-stone-50 px-3 py-2 text-sm text-stone-700">
+                        <input
+                          type="checkbox"
+                          checked={selectedCoGuideIds.includes(coGuide.id)}
+                          onChange={event => setSelectedCoGuideIds(current => event.target.checked
+                            ? [...new Set([...current, coGuide.id])]
+                            : current.filter(id => id !== coGuide.id))}
+                          className="h-4 w-4 accent-amber-600"
+                        />
+                        <span>{coGuide.name}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
 
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-1">
