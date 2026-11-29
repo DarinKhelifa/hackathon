@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "Guide": {
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "maxLength": 100 },
+        "email": { "type": "string", "maxLength": 150 },
+        "bio": { "type": "string", "maxLength": 500 },
+        "avatar": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "Tour": {
+      "properties": {
+        "id": { "type": "string" },
+        "guideId": { "type": "string" },
+        "title": { "type": "string", "maxLength": 150 },
+        "city": { "type": "string", "maxLength": 50 },
+        "meetingPoint": { "type": "string", "maxLength": 200 },
+        "startAt": { "type": "string" },
+        "durationMinutes": { "type": "number" },
+        "maxGroupSize": { "type": "number" },
+        "spotsBooked": { "type": "number" },
+        "price": { "type": "number" },
+        "isFree": { "type": "boolean" },
+        "category": { "type": "string" },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["pending", "approved", "suspended"] },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "Booking": {
+      "properties": {
+        "id": { "type": "string" },
+        "reference": { "type": "string", "maxLength": 20 },
+        "tourId": { "type": "string" },
+        "guideId": { "type": "string" },
+        "touristName": { "type": "string", "maxLength": 100 },
+        "touristEmail": { "type": "string", "maxLength": 150 },
+        "spots": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["paid", "free", "failed"] },
+        "transactionId": { "type": "string", "maxLength": 50 },
+        "cardLast4": { "type": "string", "maxLength": 4 },
+        "createdAt": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "guides": {
+      "schema": "Guide"
+    },
+    "tours": {
+      "schema": "Tour"
+    },
+    "bookings": {
+      "schema": "Booking"
+    }
+  }
+}

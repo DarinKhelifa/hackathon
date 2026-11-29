@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Test connection doc
+    match /test/connection {
+      allow read, write: if true;
+    }
+
+    // Guides collection
+    match /guides/{guideId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Tours collection
+    match /tours/{tourId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Bookings collection
+    match /bookings/{bookingId} {
+      allow read: if true;
+      allow write: if true;
+    }
+  }
+}
