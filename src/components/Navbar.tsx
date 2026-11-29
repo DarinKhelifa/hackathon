@@ -2,8 +2,8 @@ import React from 'react';
 import { Compass, UserCheck, Ticket, ShieldAlert } from 'lucide-react';
 
 interface NavbarProps {
-  currentView: 'explore' | 'detail' | 'bookings' | 'guide' | 'admin';
-  setCurrentView: (view: 'explore' | 'detail' | 'bookings' | 'guide' | 'admin') => void;
+  currentView: 'explore' | 'browse' | 'detail' | 'bookings' | 'guide' | 'admin';
+  setCurrentView: (view: 'explore' | 'browse' | 'detail' | 'bookings' | 'guide' | 'admin') => void;
   selectedTourId: string | null;
 }
 
@@ -28,9 +28,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
         {/* Navigation Links */}
         <nav className="hidden md:flex items-center gap-1 bg-stone-100 p-1 rounded-full border border-stone-200/80">
           <button
-            onClick={() => setCurrentView('explore')}
+            onClick={() => setCurrentView('browse')}
             className={`px-5 py-2 rounded-full text-sm font-medium transition-all ${
-              currentView === 'explore' || currentView === 'detail'
+              currentView === 'explore' || currentView === 'browse' || currentView === 'detail'
                 ? 'bg-white text-stone-900 shadow-xs'
                 : 'text-stone-600 hover:text-stone-900'
             }`}
@@ -79,8 +79,8 @@ export const Navbar: React.FC<NavbarProps> = ({ currentView, setCurrentView }) =
           {/* Mobile view menu buttons */}
           <div className="flex md:hidden items-center gap-0.5">
             <button
-              onClick={() => setCurrentView('explore')}
-              className={`p-1.5 rounded-lg text-xs font-medium ${currentView === 'explore' ? 'bg-amber-100 text-amber-800' : 'text-stone-700'}`}
+              onClick={() => setCurrentView('browse')}
+              className={`p-1.5 rounded-lg text-xs font-medium ${currentView === 'explore' || currentView === 'browse' || currentView === 'detail' ? 'bg-amber-100 text-amber-800' : 'text-stone-700'}`}
               title="Explore"
             >
               <Compass className="w-5 h-5" />

@@ -12,9 +12,10 @@ import { getTours, seedFirestoreIfNeeded } from './services/firebaseService';
 import { recordRecommendationSignal } from './services/recommendationService';
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<'explore' | 'detail' | 'bookings' | 'guide' | 'admin'>('explore');
+  const [currentView, setCurrentView] = useState<'explore' | 'browse' | 'detail' | 'bookings' | 'guide' | 'admin'>('explore');
   const [selectedTourId, setSelectedTourId] = useState<string | null>(null);
   const [tours, setTours] = useState<Tour[]>([]);
+  const [browseFilters, setBrowseFilters] = useState({ city: 'All', category: 'All' });
   const [isNotFound, setIsNotFound] = useState(
     window.location.pathname !== '/' && window.location.pathname !== '/index.html',
   );
@@ -39,6 +40,7 @@ export default function App() {
         ? `${selectedTour.title} | WanderLocal`
         : `${{
           explore: 'Explore Local Tours',
+          browse: 'Discover Tours',
           bookings: 'My Bookings',
           guide: 'Guide Portal',
           admin: 'Admin Portal',
@@ -70,6 +72,12 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleSearchSubmit = (city: string, category: string) => {
+    setBrowseFilters({ city, category });
+    setCurrentView('browse');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="min-h-screen bg-stone-50 text-stone-900 flex flex-col font-sans selection:bg-amber-500 selection:text-white">
       <Navbar
@@ -83,11 +91,16 @@ export default function App() {
           <Home
             tours={tours}
             onSelectTour={handleSelectTour}
-            onSearchSubmit={() => {
-              setCurrentView('explore');
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onSearchSubmit={handleSearchSubmit}
             setCurrentView={setCurrentView}
+          />
+        )}
+
+        {currentView === 'browse' && (
+          <BrowseTours
+            onSelectTour={handleSelectTour}
+            initialCity={browseFilters.city}
+            initialCategory={browseFilters.category}
           />
         )}
 

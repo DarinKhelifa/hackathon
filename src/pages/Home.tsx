@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Compass, Search, MapPin, Calendar, Star, Users, ArrowRight, ShieldCheck, Sparkles, HeartHandshake } from 'lucide-react';
+import { Compass, Search, MapPin, Calendar, Users, ArrowRight, ShieldCheck, Sparkles, HeartHandshake } from 'lucide-react';
 import { Tour } from '../types';
 import { TourRecommendations } from '../components/TourRecommendations';
 
@@ -7,7 +7,7 @@ interface HomeProps {
   tours: Tour[];
   onSelectTour: (tourId: string) => void;
   onSearchSubmit: (city: string, category: string) => void;
-  setCurrentView: (view: 'explore' | 'detail' | 'bookings' | 'guide' | 'admin') => void;
+  setCurrentView: (view: 'explore' | 'browse' | 'detail' | 'bookings' | 'guide' | 'admin') => void;
 }
 
 const CITIES = ['All', 'Paris', 'Tokyo', 'Barcelona', 'Kyoto'];
@@ -16,7 +16,6 @@ const CATEGORIES = ['All', 'Culture', 'Food', 'Adventure', 'History', 'Nature', 
 export const Home: React.FC<HomeProps> = ({ tours, onSelectTour, onSearchSubmit, setCurrentView }) => {
   const [searchCity, setSearchCity] = useState('All');
   const [searchCategory, setSearchCategory] = useState('All');
-  const [searchKeyword, setSearchKeyword] = useState('');
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,7 +103,7 @@ export const Home: React.FC<HomeProps> = ({ tours, onSelectTour, onSearchSubmit,
                 key={cat}
                 onClick={() => {
                   setSearchCategory(cat);
-                  setCurrentView('explore');
+                  onSearchSubmit('All', cat);
                 }}
                 className="px-4 py-2 rounded-full text-xs font-medium bg-stone-800/80 hover:bg-stone-700 text-stone-200 border border-stone-700 transition-all cursor-pointer"
               >
@@ -125,7 +124,7 @@ export const Home: React.FC<HomeProps> = ({ tours, onSelectTour, onSearchSubmit,
             <h2 className="text-3xl font-bold text-stone-900 font-serif mt-1">Featured Local Tours</h2>
           </div>
           <button
-            onClick={() => setCurrentView('explore')}
+            onClick={() => onSearchSubmit('All', 'All')}
             className="flex items-center gap-2 text-sm font-semibold text-amber-700 hover:text-amber-800 group cursor-pointer"
           >
             <span>Browse All Tours ({tours.length})</span>

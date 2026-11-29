@@ -62,7 +62,7 @@ export const BrowseTours: React.FC<BrowseToursProps> = ({ onSelectTour, initialC
         <div>
           <span className="text-amber-600 text-xs font-bold uppercase tracking-wider">Firestore Marketplace</span>
           <h1 className="text-3xl sm:text-4xl font-bold text-stone-900 font-serif mt-1">Discover Local Tours</h1>
-          <p className="text-stone-600 text-sm mt-1">Book authentic experiences directly with verified neighborhood guides.</p>
+          <p className="text-stone-600 text-sm mt-1">Choose a local guide and request a tour; pay after your guide accepts.</p>
         </div>
 
         <div className="bg-white p-4 rounded-2xl shadow-sm border border-stone-200 flex flex-col md:flex-row gap-4">
